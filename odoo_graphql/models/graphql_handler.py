@@ -1,7 +1,7 @@
 import json
 import logging
 
-from odoo import models, tools
+from odoo import api, models
 from odoo.http import request
 from odoo.service.common import exp_login
 
@@ -16,13 +16,11 @@ class GraphQLHandler(models.TransientModel):
     _description = "GraphQL Request Handler"
 
     def has_introspection(self):
-        introspection = (
+        return (
             self.env["ir.config_parameter"]
             .sudo()
-            .get_param("odoo_graphql.introspection", "")
+            .get_bool("odoo_graphql.introspection")
         )
-        introspection = introspection.strip().lower()
-        return introspection == "true"
 
     def handle_query(self, query):
         if isinstance(query, bytes):
@@ -106,7 +104,7 @@ class GraphQLHandler(models.TransientModel):
             allowed_fields=allowed_fields,
         )
 
-    # @tools.ormcache()  # Unable to use a closed cursor, we can not cache cursor and thus models
+    # @api.ormcache()  # Unable to use a closed cursor, we can not cache cursor and thus models
     def get_model_mapping(self):
         allowed = set(self._get_allowed_models())
         return {
@@ -115,7 +113,7 @@ class GraphQLHandler(models.TransientModel):
             if name in allowed
         }
 
-    @tools.ormcache()
+    @api.ormcache()
     def _get_allowed_models(self, mode="read"):
         ir_model_ids = (
             self.sudo()
@@ -130,19 +128,10 @@ class GraphQLHandler(models.TransientModel):
         ir_model_ids = ir_model_ids.filtered(lambda m: m.model in self.env)
 
         # Check if access exists that allow the user to get informations
-        model_access = self.env["ir.model.access"]
-        model_by_rights = ir_model_ids.filtered(
-            lambda m: model_access.check(m.model, mode=mode, raise_exception=False)
+        # Since 20.0, ir.access merges access rights and record rules
+        model_access = ir_model_ids.filtered(  # noqa: F841
+            lambda m: self.env[m.model].browse().has_access(mode)
         )
-
-        # Check if rules exists that may allow the user to get informations
-        # E.g. Public user can access some products
-        ir_rule = self.env["ir.rule"]
-        model_by_rules = ir_model_ids.filtered(
-            lambda m: ir_rule._get_rules(m.model, mode=mode)
-        )
-
-        model_access = model_by_rights | model_by_rules
         # tools.ormcache can not store records directly, we will only store their names
         return ir_model_ids.mapped("model")
 
@@ -153,7 +142,7 @@ class GraphQLHandler(models.TransientModel):
             .search([("model", "in", self._get_allowed_models())])
         )
 
-    @tools.ormcache()
+    @api.ormcache()
     def get_allowed_fields(self):
         # Return a dictionnary containing for each model
         # a list of fields allowed for the current user
@@ -162,7 +151,7 @@ class GraphQLHandler(models.TransientModel):
         # e.g.: {"helpdesk.ticket": []}
         return {}
 
-    @tools.ormcache()
+    @api.ormcache()
     def get_fields_mapping(self):
         """
         return a mapping per model of their fields'type.
@@ -187,7 +176,7 @@ class GraphQLHandler(models.TransientModel):
             model[f.name] = f.ttype
         return data
 
-    @tools.ormcache()
+    @api.ormcache()
     def get_fields_mapping_by_type(self):
         """
         return a mapping per model of their fields group by type.

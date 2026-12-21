@@ -10,7 +10,7 @@
         "base",
     ],
     "data": [
-        'security/ir.model.access.csv',
+        "security/ir.access.csv",
         "templates/graphiql.xml",
     ],
     "external_dependencies": {

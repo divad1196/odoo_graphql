@@ -1,8 +1,7 @@
-# from odoo.tests import common
-from odoo.addons.product.tests.common import TestProductCommon
+from odoo.tests.common import TransactionCase
 
 
-class TestGraphQlCommonWithoutIntrospection(TestProductCommon):
+class TestGraphQlCommonWithoutIntrospection(TransactionCase):
     def handle_query(self, *args, **kwargs):
         return self.env["graphql.handler"].handle_graphql(*args, **kwargs)
         # return self.env["graphql.handler"].handle_query(*args, **kwargs)

@@ -1,0 +1,2 @@
+id,name,model_id,group_id/id,operation,domain
+access_graphql_dummy_default_test_model,access_graphql_dummy_default_test_model,graphql.dummy.default.test.model,base.group_user,r,
